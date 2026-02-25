@@ -1,0 +1,29 @@
+{
+  "name": "@agentic-church/database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Database schema and migrations with Prisma",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "dev": "tsc --watch",
+    "build": "tsc",
+    "prisma:generate": "dotenv -e ../../.env -- prisma generate",
+    "prisma:migrate": "dotenv -e ../../.env -- prisma migrate dev",
+    "prisma:studio": "dotenv -e ../../.env -- prisma studio",
+    "seed": "dotenv -e ../../.env -- tsx scripts/seed.ts",
+    "import:kjv": "dotenv -e ../../.env -- tsx scripts/import-bible.ts --translation=kjv",
+    "import:asv": "dotenv -e ../../.env -- tsx scripts/import-bible.ts --translation=asv",
+    "import:web": "dotenv -e ../../.env -- tsx scripts/import-bible.ts --translation=web"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.17",
+    "dotenv-cli": "^7.3.0",
+    "prisma": "^5.9.1",
+    "tsx": "^4.7.1",
+    "typescript": "^5.3.3"
+  }
+}

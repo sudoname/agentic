@@ -1,0 +1,224 @@
+// This is your Prisma schema file
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Bible Tables
+// ============================================
+
+model BibleBook {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique // JHN, ROM, GEN, etc.
+  name      String   // John, Romans, Genesis, etc.
+  order     Int      @unique // 1-66
+  testament String   // OT or NT
+  chapters  Int      // Total chapters in the book
+
+  verses    BibleVerse[]
+
+  @@index([code])
+  @@index([order])
+  @@map("bible_books")
+}
+
+model BibleVerse {
+  id           Int        @id @default(autoincrement())
+  translation  String     // KJV, ASV, WEB, etc.
+  bookCode     String     // JHN, ROM, etc.
+  chapter      Int
+  verse        Int
+  text         String     @db.Text
+
+  book         BibleBook  @relation(fields: [bookCode], references: [code])
+
+  @@unique([translation, bookCode, chapter, verse])
+  @@index([translation, bookCode, chapter])
+  @@map("bible_verses")
+}
+
+model BiblePassageCache {
+  id           String    @id @default(cuid())
+  refKey       String    // Normalized reference: "JHN.3.16-18"
+  translation  String    // KJV, ASV, WEB
+  passage      Json      // Array of {bookCode, chapter, verse, text}
+  accessCount  Int       @default(1)
+  lastAccessed DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  @@unique([refKey, translation])
+  @@index([translation, accessCount])
+  @@index([lastAccessed])
+  @@map("bible_passage_cache")
+}
+
+// ============================================
+// User & Auth Tables
+// ============================================
+
+model User {
+  id            String      @id @default(cuid())
+  email         String      @unique
+  username      String      @unique
+  passwordHash  String?     // Optional for OAuth users
+  displayName   String?
+  avatar        String?
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  lastSeenAt    DateTime?
+
+  ownedWorkspaces   Workspace[]
+  workspaceMemberships WorkspaceMember[]
+  messages      Message[]
+  roomMemberships RoomMember[]
+  studyPlans    StudyPlan[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+// ============================================
+// Workspace Tables
+// ============================================
+
+model Workspace {
+  id          String      @id @default(cuid())
+  name        String
+  description String?     @db.Text
+  ownerId     String
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members     WorkspaceMember[]
+  rooms       Room[]
+
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("member") // owner, admin, member
+  joinedAt    DateTime  @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+// ============================================
+// Room Tables (Discord-style)
+// ============================================
+
+model Room {
+  id          String      @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?     @db.Text
+  isPublic    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members     RoomMember[]
+  messages    Message[]
+
+  @@index([workspaceId, createdAt])
+  @@index([isPublic, createdAt])
+  @@map("rooms")
+}
+
+model RoomMember {
+  id        String    @id @default(cuid())
+  roomId    String
+  userId    String
+  role      String    @default("member") // admin, moderator, member
+  joinedAt  DateTime  @default(now())
+
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+// ============================================
+// Message Tables
+// ============================================
+
+model Message {
+  id          String      @id @default(cuid())
+  roomId      String
+  userId      String
+  content     String      @db.Text
+  messageType String      @default("user") // user, ai, system
+
+  // AI-specific fields
+  citations   Citation[]
+  aiMetadata  Json?       // Stores AI model, tokens used, etc.
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  room        Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@index([userId])
+  @@map("messages")
+}
+
+// ============================================
+// Citation & Reference Tables
+// ============================================
+
+model Citation {
+  id          String    @id @default(cuid())
+  messageId   String
+  reference   String    // Normalized: JHN.3.16-18
+  translation String    // KJV, ASV, WEB
+  startVerse  String    // JHN.3.16
+  endVerse    String?   // JHN.3.18 (optional, for ranges)
+
+  message     Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("citations")
+}
+
+// ============================================
+// Study Plans
+// ============================================
+
+model StudyPlan {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  description String?   @db.Text
+  schedule    Json      // Array of {day: 1, passages: ["JHN.1.1-18"]}
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("study_plans")
+}

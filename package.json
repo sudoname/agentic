@@ -1,0 +1,32 @@
+{
+  "name": "agentic-church",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bible study platform with AI-powered chat rooms and real-time collaboration",
+  "scripts": {
+    "prisma": "prisma",
+    "dev": "pnpm --parallel --filter './apps/*' dev",
+    "build": "pnpm --recursive build",
+    "lint": "pnpm --recursive lint",
+    "test": "pnpm --recursive test",
+    "db:generate": "pnpm --filter @agentic-church/database prisma:generate",
+    "db:migrate": "pnpm --filter @agentic-church/database prisma:migrate",
+    "db:studio": "pnpm --filter @agentic-church/database prisma:studio",
+    "db:import:bible:kjv": "pnpm --filter @agentic-church/database import:kjv",
+    "db:import:bible:asv": "pnpm --filter @agentic-church/database import:asv",
+    "db:import:bible:web": "pnpm --filter @agentic-church/database import:web",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "pg": "^8.18.0",
+    "tsx": "^4.7.1"
+  }
+}
